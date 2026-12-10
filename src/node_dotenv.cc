@@ -151,6 +151,13 @@ void Dotenv::ParseContent(const std::string_view input) {
   lines.erase(std::remove(lines.begin(), lines.end(), '\r'), lines.end());
 
   std::string_view content = lines;
+
+  // Editors such as Notepad and PowerShell 5.1 save files with a leading
+  // UTF-8 BOM. Skip it so it does not become part of the first key.
+  if (content.starts_with("\xEF\xBB\xBF")) {
+    content.remove_prefix(3);
+  }
+
   content = trim_spaces(content);
 
   std::string_view key;

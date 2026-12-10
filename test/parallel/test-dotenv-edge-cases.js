@@ -167,6 +167,37 @@ describe('.env supports edge cases', () => {
     assert.strictEqual(child.code, 0);
   });
 
+  it('should skip a leading UTF-8 BOM', async () => {
+    // Ref: https://github.com/nodejs/node/issues/67102
+    assert.deepStrictEqual(parseEnv('﻿FIRST=first\nSECOND=second\n'), {
+      __proto__: null,
+      FIRST: 'first',
+      SECOND: 'second',
+    });
+
+    const bomEnvFilePath = fixtures.path('dotenv/bom.env');
+    const code = `
+      assert.strictEqual(process.env.FIRST, 'first');
+      assert.strictEqual(process.env.SECOND, 'second');
+    `.trim();
+    const children = await Promise.all([
+      common.spawnPromisified(
+        process.execPath,
+        [ `--env-file=${bomEnvFilePath}`, '--eval', code ],
+      ),
+      common.spawnPromisified(
+        process.execPath,
+        [ '--eval', `process.loadEnvFile(${JSON.stringify(bomEnvFilePath)});\n${code}` ],
+      ),
+    ]);
+    assert.deepStrictEqual(children, Array.from({ length: 2 }, () => ({
+      code: 0,
+      signal: null,
+      stdout: '',
+      stderr: '',
+    })));
+  });
+
   it('should handle when --env-file is passed along with --', async () => {
     const child = await common.spawnPromisified(
       process.execPath,
